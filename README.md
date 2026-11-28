@@ -8,7 +8,7 @@ Full contract guides (token, trader, vesting, staking, airdrop fund, launch orde
 | Account | Source | Deployed code hash (sha256) |
 |---|---|---|
 | `sattoken1111` | `sat.token/sat.token.cpp` | `e1702842a5cc049c592abc92aabfbd2e02325c709b401629f5b3634d2dcf7dbc` |
-| `smartatrader` | `leeftrader/leeftrader.cpp` + `setgov` patch | `0a48f389ed1a921b93393278102cc63ac83ba77e87e21352e63ee158581fabb4` |
+| `smartatrader` | `leeftrader/leeftrader.cpp` + `setgov` patch | `0a48f389ed1a921b93393278102cc63ac83ba77e87e21352e63ee158581fabb4` (pre-PR #8). This tree (PR #8 + `setgov` in source) builds `7365dcabc4b92195065994d3bdfbf08e292ddfd18693a36a03609c839185d373`, the planned upgrade |
 | `smartavest11` | `smartavest/smartavest/smartavest.cpp` | `b6166eae6560e8bc43ac2bafed01ec58e7476fa30e297ddbe4c85074a54ae532` |
 | `smartastake1` | `smartastake/smartastake/smartastake.cpp` | `557f65faa57a6cdfa500f3ae218fd45db6009314ba399ae55e16e7a90a9c3d79` |
 
@@ -56,4 +56,4 @@ Staking and bounded governance in [`smartastake/`](smartastake/). **Live since 1
 
 `smartastake/mocks/` is a local test token, a trader stand-in, and a tiny bios for RAM. It is not `sattoken1111` or `smartatrader`. Do not replace `sat.token/` or `leeftrader/` with anything from `smartastake/`.
 
-Local Spring 1.2.2 suite, 2026-11-14: 27 checks passed. Build with `cd smartastake && ./build.sh` (CDT 4.1.1). Production wasm has no `settime`. Checked-in ABIs: `abi/smartastake.abi`, `abi/smartastake_test.abi`. The trader still needs the `setgov` patch in [smartastake/docs/TRADER_PATCH.md](smartastake/docs/TRADER_PATCH.md) before a passed split or limit change can execute on `smartatrader`. That patch is applied on mainnet (`smartatrader` hash `0a48f389…`) but is not merged into `leeftrader/` in this tree.
+Local Spring 1.2.2 suite, 2026-11-14: 27 checks passed. Build with `cd smartastake && ./build.sh` (CDT 4.1.1). Production wasm has no `settime`. Checked-in ABIs: `abi/smartastake.abi`, `abi/smartastake_test.abi`. The trader still needs the `setgov` patch in [smartastake/docs/TRADER_PATCH.md](smartastake/docs/TRADER_PATCH.md) before a passed split or limit change can execute on `smartatrader`. That patch is applied on mainnet (`smartatrader` hash `0a48f389…`) and is now part of `leeftrader/leeftrader.cpp` in this tree, on top of the PR #8 exact-permission checks (admin@active or gov@active on `setsplit` / `setlimits` only).

@@ -147,6 +147,10 @@
                 {
                     "name": "lock_secs",
                     "type": "uint32"
+                },
+                {
+                    "name": "gov",
+                    "type": "name$"
                 }
             ]
         },
@@ -437,6 +441,16 @@
             ]
         },
         {
+            "name": "setgov",
+            "base": "",
+            "fields": [
+                {
+                    "name": "gov",
+                    "type": "name"
+                }
+            ]
+        },
+        {
             "name": "setlimits",
             "base": "",
             "fields": [
@@ -663,6 +677,11 @@
         {
             "name": "setfeercpt",
             "type": "setfeercpt",
+            "ricardian_contract": ""
+        },
+        {
+            "name": "setgov",
+            "type": "setgov",
             "ricardian_contract": ""
         },
         {

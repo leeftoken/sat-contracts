@@ -15,7 +15,7 @@ The contract holds revenue (subscriptions and other accepted deposits), splits i
 
 Funds can never leave to a non-whitelisted account. Admin (the 2-of-3 multisig) sets configuration. **Not audited yet.** Live code hash `4ed7d02a7f7107dc03d9c9df61b77fd4927368ea95b669e0d0ba228f1ee729c4` matches a CDT 4.1.1 `-O3` rebuild of this repo.
 
-A later, additive `setgov` patch is required before `smartastake1` can execute passed `setsplit` / `setlimits` votes. That patch is **not** in `leeftrader/` on `main` today. See [Governance patch](#governance-patch-setgov). Until it is applied, those two actions remain admin-only.
+A later, additive `setgov` patch is required before `smartastake1` can execute passed `setsplit` / `setlimits` votes. The patch is applied on mainnet and is in `leeftrader/` on `main` (merged on top of the PR #8 exact-permission checks). See [Governance patch](#governance-patch-setgov).
 
 ## Accounts and permissions
 
@@ -383,7 +383,7 @@ cleos push action smartatrader setgov '{"gov":"smartastake1"}' -p smartaadmin1@a
 
 Apply this (batch B5, planned patched wasm sha256 `0a48f389ed1a921b93393278102cc63ac83ba77e87e21352e63ee158581fabb4`) before governance queues trader changes. Queued proposals expire 14 days after `eta`, so a forgotten patch will not leave a stale split hanging forever, but the vote will still have been wasted.
 
-The patch is generated; it is not committed in `leeftrader/` on this branch. Review the generated source before any `setcode`.
+Since 2026-11-28 the patch is in `leeftrader/leeftrader.cpp` itself (PR #8 base + `binary_extension<name> gov`, `setgov`, and admin@active **or** gov@active on `setsplit` / `setlimits`). `integration/make_trader_patches.py` targets the pre-PR #8 source (385f945) and is kept only to reproduce the old live hash `0a48f389…`.
 
 ## Security model and known limits
 

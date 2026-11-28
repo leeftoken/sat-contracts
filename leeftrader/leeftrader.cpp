@@ -14,6 +14,7 @@
 #include <eosio/asset.hpp>
 #include <eosio/singleton.hpp>
 #include <eosio/system.hpp>
+#include <eosio/binary_extension.hpp>
 using namespace eosio;
 using std::string;
 
@@ -45,13 +46,24 @@ public:
    }
 
    [[eosio::action]] void setlimits(uint16_t max_in_bps, uint16_t daily_cap_bps, uint32_t lock_secs) {
-      auto c = cfg(); require_auth(permission_level{c.admin, "active"_n});
+      auto c = cfg();
+      if (has_auth(c.admin)) require_auth(permission_level{c.admin, "active"_n});
+      else {
+         check(c.gov.has_value() && c.gov.value().value != 0, "missing authority of admin or gov");
+         require_auth(permission_level{c.gov.value(), "active"_n});
+      }
       check(max_in_bps > 0 && max_in_bps <= 10000, "max_in_bps 1..10000");
       check(daily_cap_bps > 0 && daily_cap_bps <= 10000, "daily_cap_bps 1..10000");
       check(lock_secs >= MIN_LOCK_SECS, "lock too short");
       check((uint64_t)current_time_point().sec_since_epoch() + lock_secs <= 0xFFFFFFFFull, "lock past uint32 max (2106)");
       c.max_in_bps = max_in_bps; c.daily_cap_bps = daily_cap_bps; c.lock_secs = lock_secs;
       cfg_t(get_self(), get_self().value).set(c, get_self());
+   }
+
+   [[eosio::action]] void setgov(name gov) {
+      auto c = cfg(); require_auth(permission_level{c.admin, "active"_n});
+      check(gov.value == 0 || is_account(gov), "gov account missing");
+      c.gov = gov; cfg_t(get_self(), get_self().value).set(c, get_self());
    }
 
    [[eosio::action]] void setbot(name bot) {
@@ -72,7 +84,12 @@ public:
 
    // splits: buckets and basis points, must total 10000. Last entry absorbs rounding dust.
    [[eosio::action]] void setsplit(std::vector<name> buckets, std::vector<uint16_t> bps) {
-      auto c = cfg(); require_auth(permission_level{c.admin, "active"_n});
+      auto c = cfg();
+      if (has_auth(c.admin)) require_auth(permission_level{c.admin, "active"_n});
+      else {
+         check(c.gov.has_value() && c.gov.value().value != 0, "missing authority of admin or gov");
+         require_auth(permission_level{c.gov.value(), "active"_n});
+      }
       check(buckets.size() == bps.size() && !buckets.empty() && buckets.size() <= 10, "bad split");
       uint32_t sum = 0; for (auto b : bps) sum += b;
       check(sum == 10000, "split must total 10000 bps");
@@ -267,6 +284,7 @@ public:
       uint16_t max_in_bps = 500;      // one action may use at most 5% of a bucket balance
       uint16_t daily_cap_bps = 2000;  // at most 20% of a bucket per UTC day
       uint32_t lock_secs = DEFAULT_LOCK_SECS;
+      eosio::binary_extension<name> gov;
    };
    struct [[eosio::table]] split { name bucket; uint16_t bps; uint64_t ord; uint64_t primary_key() const { return bucket.value; } };
    struct [[eosio::table]] token { extended_symbol token; uint64_t primary_key() const { return token.get_symbol().code().raw(); } };
