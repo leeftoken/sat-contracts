@@ -38,7 +38,7 @@ for f in $( curl -s -X POST http://127.0.0.1:$PORT/v1/producer/get_supported_pro
 done
 sleep 1
 
-for a in sat.token leeftrader swap.mock wax.mock usdt.mock leef.mock adminmsig botacct teamfees opswallet alice bob; do
+for a in govacct sat.token leeftrader swap.mock wax.mock usdt.mock leef.mock adminmsig botacct teamfees opswallet alice bob; do
   $C create account eosio $a $DEVPUB $DEVPUB >/dev/null
 done
 $C create account eosio danishcrypto $DEVPUB $DEVPUB >/dev/null  # only to prove the deny-list rejects it
@@ -151,6 +151,18 @@ DESC="bot cannot unpause"; EXPECT="not allowed"; no $C push action -f leeftrader
 DESC="admin unpauses"; ok $C push action -f leeftrader pause '["adminmsig",false]' -p adminmsig@active
 DESC="admin sets 5% per-action / 20% daily caps"; ok $C push action -f leeftrader setlimits '[500,2000,1325419200]' -p adminmsig@active
 DESC="buyback over 5% of bucket rejected"; EXPECT="per-action cap"; no $C push action -f leeftrader buyback '["satlp",{"quantity":"100.00000000 WAX","contract":"wax.mock"},"swap.mock","1",{"quantity":"1.0000 SAT","contract":"sat.token"}]' -p botacct@bot
+
+echo "== governance (setgov)"
+DESC="gov cannot act before setgov"; no $C push action -f leeftrader setlimits '[500,2000,1325419200]' -p govacct@active
+DESC="non-admin cannot setgov"; no $C push action -f leeftrader setgov '["govacct"]' -p govacct@active
+DESC="admin@active sets gov"; ok $C push action -f leeftrader setgov '["govacct"]' -p adminmsig@active
+DESC="gov@active can setlimits"; ok $C push action -f leeftrader setlimits '[500,2000,1325419200]' -p govacct@active
+DESC="gov@active can setsplit"; ok $C push action -f leeftrader setsplit '[["satlp","leeflp","ops","rewards","reserve"],[3000,2500,2500,1000,1000]]' -p govacct@active
+DESC="gov@owner cannot setsplit (exact active)"; no $C push action -f leeftrader setsplit '[["satlp","leeflp","ops","rewards","reserve"],[3000,2500,2500,1000,1000]]' -p govacct@owner
+DESC="gov cannot setbot"; no $C push action -f leeftrader setbot '["bob"]' -p govacct@active
+DESC="gov cannot setpool"; no $C push action -f leeftrader setpool '[98,true]' -p govacct@active
+DESC="gov cannot shorten lock"; EXPECT="lock too short"; no $C push action -f leeftrader setlimits '[500,2000,86400]' -p govacct@active
+DESC="gov survives other config writes"; ok bash -c "$C push action -f leeftrader pause '[\"botacct\",true]' -p botacct@bot >/dev/null && $C push action -f leeftrader pause '[\"adminmsig\",false]' -p adminmsig@active >/dev/null && $C get table leeftrader leeftrader config | grep -q govacct"
 
 echo; echo "RESULT: $PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]
