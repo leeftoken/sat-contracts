@@ -47,9 +47,9 @@ $C set code leeftrader build/leeftrader.wasm >/dev/null && $C set abi leeftrader
 $C set code swap.mock build/mockswap.wasm >/dev/null && $C set abi swap.mock build/mockswap.abi >/dev/null
 for a in leeftrader swap.mock; do $C set account permission $a active --add-code >/dev/null; done
 # The bot uses a dedicated child permission. Only trading/maintenance actions
-# are linked to it; payout is deliberately admin-only.
+# are linked to it; payout is deliberately admin-only (rewardpay is the bot's only way to move SAT out, and only to gov).
 $C set account permission botacct bot "$DEVPUB" active -p botacct@active >/dev/null
-for act in buyback addlp lpwithdraw collectfees pause; do
+for act in buyback addlp lpwithdraw collectfees pause rewardpay; do
   $C set action permission botacct leeftrader "$act" bot -p botacct@active >/dev/null
 done
 
@@ -163,6 +163,49 @@ DESC="gov cannot setbot"; no $C push action -f leeftrader setbot '["bob"]' -p go
 DESC="gov cannot setpool"; no $C push action -f leeftrader setpool '[98,true]' -p govacct@active
 DESC="gov cannot shorten lock"; EXPECT="lock too short"; no $C push action -f leeftrader setlimits '[500,2000,86400]' -p govacct@active
 DESC="gov survives other config writes"; ok bash -c "$C push action -f leeftrader pause '[\"botacct\",true]' -p botacct@bot >/dev/null && $C push action -f leeftrader pause '[\"adminmsig\",false]' -p adminmsig@active >/dev/null && $C get table leeftrader leeftrader config | grep -q govacct"
+
+echo "== rewardpay (bot -> gov only, SAT only, memo reward, within caps)"
+DESC="rewardpay is in the ABI with no destination parameter"; ok bash -c "$C get abi leeftrader | python3 -c 'import json,sys; a=json.load(sys.stdin); s=[x for x in a[\"structs\"] if x[\"name\"]==\"rewardpay\"][0]; assert [f[\"name\"] for f in s[\"fields\"]]==[\"bucket\",\"quantity\"], s'"
+$C push action -f leeftrader setlimits '[500,2000,1325419200]' -p adminmsig@active >/dev/null
+$C push action -f swap.mock setout '[{"quantity":"5000.0000 SAT","contract":"sat.token"},{"quantity":"1.0000 SAT","contract":"sat.token"}]' -p swap.mock >/dev/null
+DESC="bot buys SAT into the rewards bucket (4 WAX, under the 5% cap)"; ok $C push action -f leeftrader buyback '["rewards",{"quantity":"4.00000000 WAX","contract":"wax.mock"},"swap.mock","1",{"quantity":"4000.0000 SAT","contract":"sat.token"}]' -p botacct@bot
+DESC="rewards bucket now holds 5000.0000 SAT"; ok bash -c "$C get table leeftrader rewards buckets | grep -q '5000.0000 SAT'"
+GOV0=$(bal sat.token govacct SAT); [ -z "$GOV0" ] && GOV0="0.0000 SAT"
+DESC="rewardpay by outsider rejected"; no $C push action -f leeftrader rewardpay '["rewards","50.0000 SAT"]' -p alice
+DESC="rewardpay by admin rejected (bot-only action)"; no $C push action -f leeftrader rewardpay '["rewards","50.0000 SAT"]' -p adminmsig@active
+DESC="rewardpay by bot active permission rejected (needs @bot)"; no $C push action -f leeftrader rewardpay '["rewards","50.0000 SAT"]' -p botacct@active
+DESC="rewardpay of a non-SAT amount rejected"; EXPECT="SAT only"; no $C push action -f leeftrader rewardpay '["rewards","1.00000000 WAX"]' -p botacct@bot
+DESC="rewardpay with wrong SAT precision rejected"; EXPECT="SAT only"; no $C push action -f leeftrader rewardpay '["rewards","1.00 SAT"]' -p botacct@bot
+DESC="rewardpay of zero rejected"; EXPECT="positive"; no $C push action -f leeftrader rewardpay '["rewards","0.0000 SAT"]' -p botacct@bot
+DESC="rewardpay of a negative amount rejected"; EXPECT="positive"; no $C push action -f leeftrader rewardpay '["rewards","-5.0000 SAT"]' -p botacct@bot
+DESC="rewardpay above the per-action cap (5%) rejected"; EXPECT="per-action cap"; no $C push action -f leeftrader rewardpay '["rewards","300.0000 SAT"]' -p botacct@bot
+DESC="rewardpay from a bucket without SAT rejected"; EXPECT="no such token"; no $C push action -f leeftrader rewardpay '["ops","1.0000 SAT"]' -p botacct@bot
+DESC="rewardpay of 50 SAT: transfer is to govacct with memo reward"; ok bash -c "$C push action -j -f leeftrader rewardpay '[\"rewards\",\"50.0000 SAT\"]' -p botacct@bot > $T/rp.json && python3 - $T/rp.json <<'PY'
+import json,sys
+t=json.load(open(sys.argv[1]))['processed']['action_traces']
+tr=[]
+def walk(x):
+    tr.append(x)
+    for i in x.get('inline_traces',[]): walk(i)
+for x in t: walk(x)
+xf=[x['act']['data'] for x in tr if x['act']['name']=='transfer' and x['receiver']==x['act']['account']]
+assert len(xf)==1, xf
+d=xf[0]; assert d['from']=='leeftrader' and d['to']=='govacct' and d['quantity']=='50.0000 SAT' and d['memo']=='reward', d
+PY"
+DESC="govacct received exactly 50.0000 SAT"; ok bash -c "[ \"\$($C get currency balance sat.token govacct SAT)\" = '50.0000 SAT' ]"
+DESC="rewards bucket SAT dropped by 50 to 4950.0000"; ok bash -c "$C get table leeftrader rewards buckets | grep -q '4950.0000 SAT'"
+DESC="the 20% daily cap stops repeated rewardpay (50 + 4x200 = 850 ok, the next 200 breaks 1000)"; ok bash -c "for i in 1 2 3 4; do sleep 0.6; $C push action -f leeftrader rewardpay '[\"rewards\",\"200.0000 SAT\"]' -p botacct@bot >/dev/null 2>&1 || exit 1; done; sleep 0.6; $C push action -f leeftrader rewardpay '[\"rewards\",\"200.0000 SAT\"]' -p botacct@bot 2>&1 | grep -q 'daily cap'"
+DESC="delisted SAT cannot be rewardpaid"; ok $C push action -f leeftrader settoken '[{"sym":"4,SAT","contract":"sat.token"},false]' -p adminmsig@active
+sleep 0.6; EXPECT="not listed"; no $C push action -f leeftrader rewardpay '["rewards","1.0000 SAT"]' -p botacct@bot
+DESC="relist SAT"; ok $C push action -f leeftrader settoken '[{"sym":"4,SAT","contract":"sat.token"},true]' -p adminmsig@active
+DESC="a trading account set as gov cannot receive rewardpay"; ok $C push action -f leeftrader setgov '["danishcrypto"]' -p adminmsig@active
+sleep 0.6; EXPECT="trading accounts"; no $C push action -f leeftrader rewardpay '["rewards","1.0000 SAT"]' -p botacct@bot
+DESC="gov unset (empty) blocks rewardpay"; ok $C push action -f leeftrader setgov '[""]' -p adminmsig@active
+sleep 0.6; EXPECT="gov not set"; no $C push action -f leeftrader rewardpay '["rewards","1.0000 SAT"]' -p botacct@bot
+DESC="restore gov"; ok $C push action -f leeftrader setgov '["govacct"]' -p adminmsig@active
+sleep 0.6; DESC="paused contract rejects rewardpay"; ok $C push action -f leeftrader pause '["botacct",true]' -p botacct@bot
+EXPECT="paused"; no $C push action -f leeftrader rewardpay '["rewards","1.0000 SAT"]' -p botacct@bot
+DESC="admin unpauses after rewardpay test"; ok $C push action -f leeftrader pause '["adminmsig",false]' -p adminmsig@active
 
 echo; echo "RESULT: $PASS passed, $FAIL failed"
 [ $FAIL -eq 0 ]

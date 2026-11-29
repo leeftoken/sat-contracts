@@ -271,6 +271,25 @@ public:
       send_transfer(quantity, to, memo);
    }
 
+   // Bot-callable staking-rewards payout. The destination is NOT a parameter: it is always cfg.gov (smartastake1), the token is always
+   // SAT (looked up in the admin's token whitelist) and the memo is always "reward", which smartastake1 books in the reward pot.
+   // Same caps as every other bot spend (max_in_bps per action, daily_cap_bps per UTC day) and the same pause switch.
+   // `payout` stays admin-only (PR #8); this is the only bot path that moves a bucket balance out of the contract.
+   [[eosio::action]] void rewardpay(name bucket, asset quantity) {
+      auto c = guard_bot();
+      check(c.gov.has_value() && c.gov.value().value != 0, "gov not set");
+      name gov = c.gov.value();
+      check_actor(gov); // account exists and is not one of the live trading accounts
+      check(quantity.symbol == symbol("SAT", 4), "SAT only");
+      check(quantity.amount > 0, "amount must be positive");
+      tokens_t t(get_self(), get_self().value);
+      auto tk = t.find(quantity.symbol.code().raw());
+      check(tk != t.end() && tk->token.get_symbol() == quantity.symbol, "SAT not listed");
+      extended_asset v(quantity, tk->token.get_contract());
+      spend(c, bucket, v);
+      send_transfer(v, gov, "reward");
+   }
+
    // ---------------- logs (readable by bot + leef-trader platform via Hyperion) ----------------
    [[eosio::action]] void logrevenue(name from, extended_asset amount, string memo) { require_auth(get_self()); }
    [[eosio::action]] void logsub(name user, uint64_t plan, time_point_sec expires) { require_auth(get_self()); }
