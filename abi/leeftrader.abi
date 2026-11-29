@@ -407,6 +407,20 @@
             ]
         },
         {
+            "name": "rewardpay",
+            "base": "",
+            "fields": [
+                {
+                    "name": "bucket",
+                    "type": "name"
+                },
+                {
+                    "name": "quantity",
+                    "type": "asset"
+                }
+            ]
+        },
+        {
             "name": "setbot",
             "base": "",
             "fields": [
@@ -662,6 +676,11 @@
         {
             "name": "payout",
             "type": "payout",
+            "ricardian_contract": ""
+        },
+        {
+            "name": "rewardpay",
+            "type": "rewardpay",
             "ricardian_contract": ""
         },
         {

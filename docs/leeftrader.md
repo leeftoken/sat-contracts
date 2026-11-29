@@ -283,7 +283,7 @@ cleos push action smartatrader collectfees '{"actor":"smartabot111","lp_id":0,"m
 
 ### `payout(bucket, to, quantity, memo)`
 
-- **Auth:** bot, not paused.
+- **Auth:** admin (`smartaadmin1@active`) since PR #8; before PR #8 it was the bot. Not paused.
 - **Params:** `to` is in `dests`. If `to` is not the fee recipient, `check_actor(to)` also applies. Amount spent from `bucket` under caps.
 - **Effects:** Transfers `quantity` to `to` with the given memo.
 - **Errors:** `destination not whitelisted`, `trading accounts may not hold contract roles`, plus spend errors.
@@ -300,6 +300,19 @@ cleos push action smartatrader payout '{
 ```
 
 Use memo `reward` (or any memo: after the staking review fix, SAT from the configured trader is always treated as reward funding). List `smartastake1` in `dests` first (`setdest`).
+
+### `rewardpay(bucket, quantity)`
+
+- **Auth:** the bot's `@bot` permission, not paused. Added after PR #8 (which made `payout` admin-only).
+- **Params:** `bucket` and `quantity` (must be `SAT`, 4 decimals, > 0, and SAT must be in the `tokens` whitelist). There is **no destination parameter**.
+- **Effects:** Spends `quantity` of SAT from `bucket` under the same caps as every bot spend (`max_in_bps` per action, `daily_cap_bps` per UTC day) and transfers it to `cfg.gov` (`smartastake1`) with memo `reward`. `smartastake1` books SAT from its trader as staking rewards.
+- **Errors:** `gov not set`, `trading accounts may not hold contract roles` (gov is checked with `check_actor`), `SAT only`, `amount must be positive`, `SAT not listed`, `bucket has no such token`, `exceeds per-action cap`, `exceeds daily cap`, `paused`.
+- **Deployment:** new action, so the ABI changes: `setcode` and `setabi` for `smartatrader`, then `linkauth smartabot111 smartatrader rewardpay bot` (signed by `smartabot111@active`). Tests: `tests/run_tests.sh` section "rewardpay".
+- **Why:** with `payout` admin-only, the rewards bucket could only reach stakers through a multisig. `rewardpay` lets the keeper do it, but only toward `gov`, only SAT, only inside the caps.
+
+```bash
+cleos push action smartatrader rewardpay '{"bucket":"rewards","quantity":"50.0000 SAT"}' -p smartabot111@bot
+```
 
 ### Log actions
 
