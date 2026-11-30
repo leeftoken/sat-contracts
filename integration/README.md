@@ -1,6 +1,8 @@
 # Review integration suite (2026-11-14)
 
-Local-only checks of `smartavest` and `smartastake` against the repo's **real** `sat.token` (deployed as `sattoken1111`) and **real** `leeftrader` (deployed as `smartatrader`). Both wasm files build with CDT 4.1.1 to the same code hashes as mainnet:
+Local-only checks of `smartavest` and `smartastake` against the repo's **real** `sat.token` (deployed as `sattoken1111`) and **real** `leeftrader` (deployed as `smartatrader`). Written 2026-11-14, when a CDT 4.1.1 build of this tree matched mainnet. That is no longer true: PR #8 is in `main` and is not deployed, and live `smartatrader` is `0a48f389…` (pre-PR #8 plus `setgov`), not the `4ed7d02a…` row below and not a rebuild of current `main` (`7365dcab…`).
+
+Hashes this page was written against:
 
 | Account | Code hash (mainnet = local build) |
 |---|---|

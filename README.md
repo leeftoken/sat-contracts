@@ -26,7 +26,7 @@ Requires AntelopeIO CDT **4.1.1**.
 CDT_BIN=/path/to/cdt/usr/bin ./build.sh
 sha256sum build/sat.token.wasm build/leeftrader.wasm
 ```
-Verified on 2026-10-23: both hashes match the on-chain code exactly, and the generated ABIs match `abi/`.
+A rebuild of this tree does **not** match the live `sattoken1111` / `smartatrader` hashes. The 2026-10-23 match was the pre-PR #8 tree. PR #8 (exact `@active` checks) is in `main` and is not deployed. Live `smartatrader` is `0a48f389…` (that older source plus the `setgov` patch). This tree builds `7365dcab…` (PR #8 + `setgov` in `leeftrader/leeftrader.cpp`), the planned upgrade. Deploying that wasm also makes `payout` admin-only.
 
 Check on-chain:
 ```bash
@@ -56,4 +56,4 @@ Staking and bounded governance in [`smartastake/`](smartastake/). **Live since 1
 
 `smartastake/mocks/` is a local test token, a trader stand-in, and a tiny bios for RAM. It is not `sattoken1111` or `smartatrader`. Do not replace `sat.token/` or `leeftrader/` with anything from `smartastake/`.
 
-Local Spring 1.2.2 suite, 2026-11-14: 27 checks passed. Build with `cd smartastake && ./build.sh` (CDT 4.1.1). Production wasm has no `settime`. Checked-in ABIs: `abi/smartastake.abi`, `abi/smartastake_test.abi`. The trader still needs the `setgov` patch in [smartastake/docs/TRADER_PATCH.md](smartastake/docs/TRADER_PATCH.md) before a passed split or limit change can execute on `smartatrader`. That patch is applied on mainnet (`smartatrader` hash `0a48f389…`) and is now part of `leeftrader/leeftrader.cpp` in this tree, on top of the PR #8 exact-permission checks (admin@active or gov@active on `setsplit` / `setlimits` only).
+Local Spring 1.2.2 suite, 2026-11-14: 27 checks passed. Build with `cd smartastake && ./build.sh` (CDT 4.1.1). Production wasm has no `settime`. Checked-in ABIs: `abi/smartastake.abi`, `abi/smartastake_test.abi`. Passed `setsplit` / `setlimits` votes execute because the `setgov` patch is already on mainnet (`smartatrader` hash `0a48f389…`, `config.gov` = `smartastake1`). The same patch is in `leeftrader/leeftrader.cpp` here, on top of the PR #8 exact-permission checks (admin@active or gov@active on those two actions only). See [smartastake/docs/TRADER_PATCH.md](smartastake/docs/TRADER_PATCH.md).

@@ -28,8 +28,8 @@ These guides describe contract behaviour on [leeftoken/sat-contracts](https://gi
 
 | Guide | Account | Status |
 |---|---|---|
-| [sat.token.md](sat.token.md) | `sattoken1111` | **LIVE.** Account exists. Contract deployed. On-chain code hash matches this repo (verified 2026-11-14). |
-| [leeftrader.md](leeftrader.md) | `smartatrader` | **LIVE.** Account exists. Contract deployed. On-chain code hash matches this repo (verified 2026-11-14). A later `setgov` patch is required before staking governance can change splits or caps. |
+| [sat.token.md](sat.token.md) | `sattoken1111` | **LIVE.** On-chain hash is `e1702842…` (pre-PR #8). PR #8's issuer check is in `main` and is not deployed, so a rebuild of this tree does not match. |
+| [leeftrader.md](leeftrader.md) | `smartatrader` | **LIVE.** On-chain hash is `0a48f389…` (pre-PR #8 + `setgov`), not a rebuild of this tree (`7365dcab…`, not deployed). `config.gov` is `smartastake1`. |
 | [smartavest.md](smartavest.md) | `smartavest11` | **LIVE** since 14 Nov 2026. Not audited. |
 | [smartastake.md](smartastake.md) | `smartastake1` | **LIVE** since 14 Nov 2026. Not audited. |
 | [airdrop-fund.md](airdrop-fund.md) | `smartadrop11` | **LIVE** since 14 Nov 2026: 1,250,000 SAT staked, no-vote, inside `smartastake1`. Not its own contract. |
@@ -104,8 +104,8 @@ Mainnet existence as verified on 2026-11-14 *before* the lock batches ran. For c
 
 | Account | Exists? | Code? | Code hash (sha256) | Notes |
 |---|---|---|---|---|
-| `sattoken1111` | Yes (created 2026-10-23) | Yes | `e1702842…7dbc` (matches this repo) | `active` is `smartaadmin1@active`. Issuer in `stat`: `smartaadmin1`. Supply `20000000.0000 SAT` / max `100000000.0000 SAT`. |
-| `smartatrader` | Yes (created 2026-10-22) | Yes | `4ed7d02a…29c4` (matches this repo) | `active` includes `smartaadmin1@active` and `smartatrader@eosio.code`. |
+| `sattoken1111` | Yes (created 2026-10-23) | Yes | `e1702842…7dbc` (matched the tree on that date, not current `main`) | `active` is `smartaadmin1@active`. Issuer in `stat`: `smartaadmin1`. Supply `20000000.0000 SAT` / max `100000000.0000 SAT`. |
+| `smartatrader` | Yes (created 2026-10-22) | Yes | `4ed7d02a…29c4` (that date's wasm, not current `main` and not today's live `0a48f389…`) | `active` includes `smartaadmin1@active` and `smartatrader@eosio.code`. |
 | `smartaadmin1` | Yes (created 2026-10-23) | No | zero hash | 2-of-3 `active`: `danishcrypto`, `smart.ass`, `leef`, each weight 1, threshold 2. Token issuer. Liquid `530.00000000 WAX` as of this check. |
 | `smartafees11` | Yes (created 2026-10-23) | No | zero hash | Same 2-of-3 `active` pattern. Owns locked LP 153128. |
 | `smartabot111` | Yes (created 2026-10-23) | No | zero hash | Bot actor for `smartatrader`. |
@@ -117,7 +117,7 @@ Trading accounts (`mywaxgallery`, `danishcrypto`, `qu.ui.wam`, `skgaw.wam`, `dus
 
 ## Approved allocation (2026-11-14)
 
-Of the 100,000,000.0000 SAT max supply. Signing the issuance and stream-open batches waits for an external audit.
+Of the 100,000,000.0000 SAT max supply. The issuance and stream-open batches executed on 14 Nov 2026 (see [Live status](#live-status-checked-on-chain-2026-11-21)). The table is that allocation. SAT is still not independently audited.
 
 | Bucket | Share | Amount | Destination | Schedule |
 |---|---|---|---|---|
@@ -150,11 +150,11 @@ Set at `smartastake1` init. Stakers can later vote to change several of them, bu
 | Airdrop fund recorded share | 5% of the rewards bucket | `airdrop_alloc_bps = 500` | Recorded at init only (allowed range 2.5%–5%). The contract does not skim this off transfers. |
 | Novote at init | `smartadrop11`, `smartaadmin1`, `smartafees11` | `novote` table | Fund cannot be removed. Other entries can be removed by kind `delnovote`. |
 
-Passing `setsplit` or `setlimits` also requires the trader `setgov` patch described in [leeftrader.md](leeftrader.md#governance-patch-setgov) and [smartastake/docs/TRADER_PATCH.md](../smartastake/docs/TRADER_PATCH.md). Until that patch is live, those proposals cannot execute on `smartatrader`.
+Passed `setsplit` or `setlimits` votes execute on live `smartatrader` because the `setgov` patch is deployed and `config.gov` is `smartastake1` ([leeftrader.md](leeftrader.md#governance-patch-setgov), [smartastake/docs/TRADER_PATCH.md](../smartastake/docs/TRADER_PATCH.md)). A rebuild of `leeftrader/` on `main` is a different, undeployed wasm.
 
 ## Deploy and launch order
 
-Operational order. The contracts now revert reward transfers until the airdrop fund is staked. Other prerequisites (setfunder, trader `setgov`) are still operational: doing them out of sequence can strand vest claims or leave `setsplit`/`setlimits` unable to execute.
+Operational order. The contracts revert reward transfers until the airdrop fund is staked. `setfunder` before a vest claim is still required or the claim reverts. `setgov` is already on chain (B5).
 
 | Batch | What | Why this position |
 |---|---|---|
@@ -164,7 +164,7 @@ Operational order. The contracts now revert reward transfers until the airdrop f
 | **B2** | Issue 1,250,000 SAT, move it to `smartadrop11`, stake it (`memo: stake`) **before any reward arrives**. | Reward / vest-claim transfers revert with `fund not staked` until the fund has a positive stake, so a first-staker sniper cannot capture parked rewards. After the fund is in, `total_staked` cannot return to zero (airdrops take at most 25% of the fund). |
 | **B3** | `setfunder` for `smartavest11` and `smartafees11`. | Vest claims use memo `vesting claim`. Without this, those claims revert. Must happen before the stake admin is retired. |
 | **B4** | Issue 78,750,000 SAT and open the four streams, in order `lpreserve`, `rewards`, `treasury`, `team`. | Stream ids follow that open order (0..3 if nothing else is opened first). Supply then equals max supply. |
-| **B5** | Patch `smartatrader` with `binary_extension<name> gov` and call `setgov("smartastake1")` from `smartaadmin1`. | Must happen before governance queues `setsplit` or `setlimits`. A plain `name gov` field bricks the live config singleton. |
+| **B5** | Patch `smartatrader` with `binary_extension<name> gov` and call `setgov("smartastake1")` from `smartaadmin1`. | **Done on chain** (hash `0a48f389…`, `gov` = `smartastake1`). A plain `name gov` field still bricks the config singleton. Do not replace the live wasm with a rebuild of `main` (`7365dcab…`). |
 | **B6** | Set `smartadrop11@active` to `smartastake1@eosio.code` only. Optional later freezes (code freeze, retiring the vest/stake admin) are separate, partly irreversible decisions. | Freezes last. |
 | After | Prefer many small reward transfers over rare large lumps (see known limits). | Reward streaming is not in v1. |
 
@@ -211,20 +211,17 @@ cd smartavest && ./build.sh
 cd ../smartastake && ./build.sh
 ```
 
-Live code hashes, matching a CDT 4.1.1 `-O3` rebuild of this repo. Re-checked on WAX mainnet on 2026-11-14 (`get_code_hash`; `last_code_update` for both was 2026-10-23):
+Current hashes are in [Live status](#live-status-checked-on-chain-2026-11-21), checked 2026-11-21. A CDT 4.1.1 `-O3` rebuild of **this** tree does not match live `sattoken1111` or `smartatrader`: PR #8 is in `main` and is not deployed. Live `smartatrader` is `0a48f389…`. This tree's `leeftrader.wasm` is `7365dcab…`.
+
+`4ed7d02a…29c4` is the 2026-10-23 trader wasm, not a rebuild of `main` and not the live code.
+
+`smartavest11`, `smartastake1`, and `smartadrop11` are live (14 Nov 2026). Vest and stake production hashes, CDT 4.1.1 `-O3`, no test clock:
 
 | Account | sha256 | Mainnet |
 |---|---|---|
-| `sattoken1111` | `e1702842a5cc049c592abc92aabfbd2e02325c709b401629f5b3634d2dcf7dbc` | LIVE, hash matches |
-| `smartatrader` | `4ed7d02a7f7107dc03d9c9df61b77fd4927368ea95b669e0d0ba228f1ee729c4` | LIVE, hash matches |
-
-Planned, **not on mainnet** (accounts `smartavest11`, `smartastake1`, and `smartadrop11` do not exist; verified 2026-11-14). Rebuild with CDT 4.1.1 to verify. Production wasm is not committed to git. The hashes below are a CDT 4.1.1 `-O3` production build of this tree after the 2026-11-14 audit fixes (no test clock):
-
-| Account | sha256 (CDT 4.1.1, `-O3`, no test clock) | Mainnet |
-|---|---|---|
-| `smartavest11` | `b6166eae6560e8bc43ac2bafed01ec58e7476fa30e297ddbe4c85074a54ae532` | PLANNED — account does not exist (unchanged) |
-| `smartastake1` | `557f65faa57a6cdfa500f3ae218fd45db6009314ba399ae55e16e7a90a9c3d79` | PLANNED — account does not exist (changed by this audit) |
-| `smartadrop11` | (no contract; no wasm) | PLANNED — account does not exist |
+| `smartavest11` | `b6166eae6560e8bc43ac2bafed01ec58e7476fa30e297ddbe4c85074a54ae532` | LIVE, matches `smartavest/` |
+| `smartastake1` | `557f65faa57a6cdfa500f3ae218fd45db6009314ba399ae55e16e7a90a9c3d79` | LIVE, matches `smartastake/` at `76dd2f8` |
+| `smartadrop11` | no code | LIVE account, no wasm |
 
 Production vest and stake ABIs must not contain `setnow` or `settime`. The test builds that add a clock are for local suites only and must not be deployed.
 

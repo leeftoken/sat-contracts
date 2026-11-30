@@ -8,7 +8,7 @@ Staking and bounded governance for SAT on WAX. Users stake SAT, earn a pro-rata 
 
 There is no admin action that withdraws user stake, cooling principal, or the reward pot. There is no `rescue` and no sweep of undistributed rewards.
 
-Passing `setsplit` or `setlimits` also requires the trader `setgov` patch. Until then those kinds can be voted on but cannot execute on `smartatrader`. Details: [leeftrader.md](leeftrader.md#governance-patch-setgov) and [smartastake/docs/TRADER_PATCH.md](../smartastake/docs/TRADER_PATCH.md). The airdrop fund is documented end-to-end in [airdrop-fund.md](airdrop-fund.md).
+`setsplit` and `setlimits` execute on live `smartatrader` because the `setgov` patch is deployed and `config.gov` is `smartastake1` (hash `0a48f389…`). Details: [leeftrader.md](leeftrader.md#governance-patch-setgov) and [smartastake/docs/TRADER_PATCH.md](../smartastake/docs/TRADER_PATCH.md). A rebuild of `leeftrader/` on `main` (`7365dcab…`) is not that wasm and is not deployed. The airdrop fund is documented end-to-end in [airdrop-fund.md](airdrop-fund.md).
 
 ## Accounts and permissions
 
@@ -475,7 +475,7 @@ Trader revenue splits (`satlp` / `leeflp` / `ops` / `rewards` / `reserve`) stay 
 - **Trader payouts are always reward.** SAT from `cfg.trader` cannot create a stake row (review fix in PR #5). Prefer memo `reward` anyway, and list `smartastake1` in the trader `dests` table.
 - **Proposals expire from `end_time + timelock`.** `eta` is `end_time + applied_timelock`. A proposal that is not queued and executed within 14 days after that `eta` expires (status 6) and does not apply, whether it was queued or left `ST_ACTIVE`.
 - **Guardian veto of an airdrop clears `open_airdrop_id`.** Veto works while the proposal is active or queued. Admin/guardian actions require the `@active` permission, not `@owner`.
-- **`setsplit` / `setlimits` need the trader patch.** Against today's `smartatrader`, execute fails (`missing authority of smartaadmin1`) until the `binary_extension<name> gov` patch and `setgov` (B5). A plain `name gov` bricks the live trader config singleton — never use that form.
+- **`setsplit` / `setlimits` use the live gov patch.** Mainnet `smartatrader` (`0a48f389…`) already has `binary_extension<name> gov` and `gov` = `smartastake1`. A plain `name gov` still bricks the config singleton. Do not replace the live wasm with a rebuild of `leeftrader/` on `main` (`7365dcab…`): that build also makes `payout` admin-only and is not deployed.
 - **Just-in-time staking.** Reward lumps are distributed at once. A staker who joins immediately before a lump takes a pro-rata share and can leave after the cooldown (3–30 days, start 7). `reward_rate` / `reward_period_secs` are unused. Prefer many small reward transfers. Streaming is a v2 item.
 - **Vote weight is live stake at cast, not a snapshot** (quorum uses `snapshot_total`). The vote lock prevents unstaking that weight until the vote ends. Proposer stake is locked until `end_time` as well. Staking more mid-vote does not raise an already-cast weight.
 - **Empty stake rows are erased** after a full unstake + withdraw with no pending rewards. Live 1-unit rows are still billed to the contract. Unclaimed airdrop liability has no expiry or sweep.
@@ -543,7 +543,7 @@ Admin, fee, and airdrop-fund accounts are novote at the approved init: they earn
 3. B2: stake the airdrop fund **before** any reward. Confirm `total_staked` and the `smartadrop11` row.
 4. B3: `setfunder` for `smartavest11` and `smartafees11` before any vest claim or fee forward, and before retiring admin.
 5. B4: rewards stream opens only after B2 and B3. Anyone may periodically `claim` that vest stream; prefer frequent small claims.
-6. B5: apply the safe trader patch and `setgov` before queueing `setsplit` or `setlimits`.
+6. B5 is done on chain (`0a48f389…`, `gov` = `smartastake1`). Do not `setcode` a rebuild of `leeftrader/` on `main` (`7365dcab…`) before queueing `setsplit` or `setlimits`.
 7. B6: lock `smartadrop11@active` to `smartastake1@eosio.code` only.
 8. List `smartastake1` in `smartatrader` `dests` before trader payouts.
 9. Bots should read `sat_lp_fee_share_bps` and `buyback_share_bps` from this config.

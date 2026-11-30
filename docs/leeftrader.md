@@ -13,9 +13,16 @@ The contract holds revenue (subscriptions and other accepted deposits), splits i
 - `lpwithdraw` — pull leftover Alcor deposit credit back into a bucket (funds stay in the contract).
 - `pause` — the bot may pause (for example a 10% drawdown stop); only admin may unpause.
 
-Funds can never leave to a non-whitelisted account. Admin (the 2-of-3 multisig) sets configuration. **Not audited yet.** Live code hash `4ed7d02a7f7107dc03d9c9df61b77fd4927368ea95b669e0d0ba228f1ee729c4` matches a CDT 4.1.1 `-O3` rebuild of this repo.
+Funds can never leave to a non-whitelisted account. Admin (the 2-of-3 multisig) sets configuration. **Not audited yet.**
 
-A later, additive `setgov` patch is required before `smartastake1` can execute passed `setsplit` / `setlimits` votes. The patch is applied on mainnet and is in `leeftrader/` on `main` (merged on top of the PR #8 exact-permission checks). See [Governance patch](#governance-patch-setgov).
+Two hashes, do not mix them up:
+
+| | sha256 | What it is |
+|---|---|---|
+| On chain now | `0a48f389ed1a921b93393278102cc63ac83ba77e87e21352e63ee158581fabb4` | Pre-PR #8 `leeftrader` plus the `setgov` patch. `payout` is still `guard_bot()` (`smartabot111@bot`). `config.gov` is `smartastake1`. |
+| Rebuild of this tree | `7365dcabc4b92195065994d3bdfbf08e292ddfd18693a36a03609c839185d373` | PR #8 exact `@active` checks plus `setgov` in `leeftrader/leeftrader.cpp`. Planned upgrade, **not deployed**. `payout` in this source is `smartaadmin1@active` only. |
+
+`4ed7d02a7f7107dc03d9c9df61b77fd4927368ea95b669e0d0ba228f1ee729c4` is the 2026-10-23 wasm, before either of those. A rebuild of `main` does not produce it. See [Governance patch](#governance-patch-setgov).
 
 ## Accounts and permissions
 
@@ -72,7 +79,7 @@ Whitelisted swap contracts. Incoming transfers **from** a listed swap are ignore
 
 ### `dests`
 
-Whitelisted payout destinations. `fee_recipient` is always inserted at `init` and again by `setfeercpt`. Live as of 2026-11-14: `smartafees11` only. `smartastake1` is not listed yet (and that account does not exist).
+Whitelisted payout destinations. `fee_recipient` is always inserted at `init` and again by `setfeercpt`. Live as of 2026-11-14: `smartafees11` only. `smartastake1` has existed since 14 Nov 2026 and was not in `dests` at that check. `setgov` does not add it.
 
 ### `pools`
 
@@ -117,13 +124,13 @@ In the examples, admin actions are signed by `smartaadmin1@active` (2-of-3). Bot
 
 ### `setlimits(max_in_bps, daily_cap_bps, lock_secs)`
 
-- **Auth:** admin (and, after the patch, `gov` as well).
+- **Auth:** `smartaadmin1@active`, or `cfg.gov@active` when `gov` is set (`smartastake1` on mainnet). Exact `active` permission.
 - **Params:** `max_in_bps` and `daily_cap_bps` in 1..10000; `lock_secs >= 365 * 86400`; `now + lock_secs` must fit in `uint32`.
 - **Effects:** Updates the three config fields. Governance, when enabled, passes the **current** `lock_secs` through and must not shorten the Alcor lock. Stake-side bounds are tighter than these (see [smartastake.md](smartastake.md#whitelisted-proposal-kinds)).
 - **Errors:** `max_in_bps 1..10000`, `daily_cap_bps 1..10000`, `lock too short`, `lock past uint32 max (2106)`, `not initialised`.
 
 ```bash
-# Live values as of the last documented snapshot (1% / 5% / 42y). Admin only until setgov.
+# Live values (1% / 5% / 42y). On chain, gov@active may call this too.
 cleos push action smartatrader setlimits '{"max_in_bps":100,"daily_cap_bps":500,"lock_secs":1325419200}' -p smartaadmin1@active
 ```
 
@@ -147,7 +154,7 @@ cleos push action smartatrader setbot '{"bot":"smartabot111"}' -p smartaadmin1@a
 
 ### `setsplit(buckets, bps)`
 
-- **Auth:** admin (and `gov` after the patch).
+- **Auth:** `smartaadmin1@active`, or `cfg.gov@active` when `gov` is set (`smartastake1` on mainnet). Exact `active` permission.
 - **Params:** 1..10 buckets; parallel `bps` vectors of equal length; no duplicates; sum of `bps` is exactly 10000. Last entry absorbs dust on later splits of incoming funds.
 - **Effects:** Erases previous split rows and writes the new ones with `ord` = index.
 - **Errors:** `bad split`, `split must total 10000 bps`, `duplicate bucket`.
@@ -283,10 +290,10 @@ cleos push action smartatrader collectfees '{"actor":"smartabot111","lp_id":0,"m
 
 ### `payout(bucket, to, quantity, memo)`
 
-- **Auth:** bot, not paused.
+- **Auth:** this source requires `smartaadmin1@active` and the contract must not be paused (`leeftrader.cpp` `payout`). The deployed wasm `0a48f389…` still uses `guard_bot()` (`smartabot111@bot`). `setcode` of this tree removes the bot path.
 - **Params:** `to` is in `dests`. If `to` is not the fee recipient, `check_actor(to)` also applies. Amount spent from `bucket` under caps.
 - **Effects:** Transfers `quantity` to `to` with the given memo.
-- **Errors:** `destination not whitelisted`, `trading accounts may not hold contract roles`, plus spend errors.
+- **Errors:** `destination not whitelisted`, `trading accounts may not hold contract roles`, `paused`, plus spend errors.
 
 To send staking rewards once `smartastake1` is live and listed in `dests`:
 
@@ -296,10 +303,10 @@ cleos push action smartatrader payout '{
   "to":"smartastake1",
   "quantity":{"quantity":"10.0000 SAT","contract":"sattoken1111"},
   "memo":"reward"
-}' -p smartabot111@active
+}' -p smartaadmin1@active
 ```
 
-Use memo `reward` (or any memo: after the staking review fix, SAT from the configured trader is always treated as reward funding). List `smartastake1` in `dests` first (`setdest`).
+That example matches **this source**. The live contract still expects `smartabot111@bot`. Use memo `reward`. List `smartastake1` in `dests` first (`setdest`). There is no `rewardpay` action in this tree.
 
 ### Log actions
 
@@ -367,7 +374,7 @@ Bot strategy knobs `sat_lp_fee_share_bps` (approved start 50%) and `buyback_shar
 
 ## Governance patch (`setgov`)
 
-Today `setsplit` and `setlimits` are `require_auth(c.admin)` only. `smartastake1` executes passed votes as `smartastake1@eosio.code`. Without a patch those inlines fail with `missing authority of smartaadmin1`.
+In this tree `setsplit` and `setlimits` accept `smartaadmin1@active` or the configured `gov@active`. On mainnet that patch is already deployed (`0a48f389…`) and `config.gov` is `smartastake1`, so governance can execute those two actions. This tree's wasm (`7365dcab…`) is that patch plus PR #8, and it is not deployed. `smartastake1` sends the inline as `smartastake1@eosio.code`. Without `gov` set, the call fails with `missing authority of admin or gov`.
 
 The safe patch (see [smartastake/docs/TRADER_PATCH.md](../smartastake/docs/TRADER_PATCH.md) and `integration/make_trader_patches.py`):
 
@@ -381,13 +388,13 @@ One-time, after `smartastake1` is deployed and its `eosio.code` is on its active
 cleos push action smartatrader setgov '{"gov":"smartastake1"}' -p smartaadmin1@active
 ```
 
-Apply this (batch B5, planned patched wasm sha256 `0a48f389ed1a921b93393278102cc63ac83ba77e87e21352e63ee158581fabb4`) before governance queues trader changes. Queued proposals expire 14 days after `eta`, so a forgotten patch will not leave a stale split hanging forever, but the vote will still have been wasted.
+B5 is already on chain: wasm `0a48f389ed1a921b93393278102cc63ac83ba77e87e21352e63ee158581fabb4` and `setgov` to `smartastake1`. Do not `setcode` a rebuild of `main` to "apply B5". That rebuild is `7365dcab…` and also makes `payout` admin-only.
 
-Since 2026-11-28 the patch is in `leeftrader/leeftrader.cpp` itself (PR #8 base + `binary_extension<name> gov`, `setgov`, and admin@active **or** gov@active on `setsplit` / `setlimits`). `integration/make_trader_patches.py` targets the pre-PR #8 source (385f945) and is kept only to reproduce the old live hash `0a48f389…`.
+Since 2026-11-28 the patch is in `leeftrader/leeftrader.cpp` itself (PR #8 base + `binary_extension<name> gov`, `setgov`, and admin@active **or** gov@active on `setsplit` / `setlimits`). `integration/make_trader_patches.py` targets the pre-PR #8 source (385f945) and is kept only to reproduce the live hash `0a48f389…`. Queued proposals still expire 14 days after `eta`.
 
 ## Security model and known limits
 
-**Not audited yet.** The 2026-11-09 source + mainnet review (`AUDIT-REPORT.md`) confirmed this source matches the live wasm. Honest limits and findings that are about contract behaviour:
+**Not audited yet.** The 2026-11-09 review (`AUDIT-REPORT.md`) matched the live wasm of that date. This tree has since taken PR #8 and in-tree `setgov`, so it no longer matches live `0a48f389…`. Honest limits:
 
 - The bot is powerful within the whitelist and caps, but it cannot send funds to a non-destination or remove locked LP through this contract. Admin still controls whitelists, the bot identity, and unpause.
 - `lpwithdraw` trusts the bot's bucket label. Funds stay inside the contract; only the internal label moves. A mistaken label can over/under-state a bucket until it is corrected by later credits.
@@ -422,18 +429,18 @@ cleos -u https://wax.greymass.com get table smartatrader satlp buckets
 3. `addlp` always locks for `lock_secs`. There is no unlock path through this contract. Confirm ticks, mins, and pool id on a simulation first.
 4. Collect fees periodically; they go to `smartafees11`. After B3, forward SAT from that account to `smartastake1`.
 5. If the 10% drawdown guard fires, the bot pauses itself. Only `smartaadmin1` can unpause.
-6. Do not `setcode` the gov patch until it has been reviewed and the audit of the staking system is done. Then B5: patched wasm + `setgov`.
+6. Do not `setcode` a rebuild of this tree onto `smartatrader` as if it were only the gov patch. That patch is already live (`0a48f389…`, `gov` = `smartastake1`). This tree builds `7365dcab…` and makes `payout` admin-only. That upgrade is not deployed, and this document does not approve it.
 7. Signer leaks on the admin or fee multisig are handled by a 2-of-3 `updateauth`, as in the [system overview](README.md#multisig-signer-management).
 
 ## Deploy and launch order
 
-`smartatrader` is already live (deployed 2026-10-23) with the caps and split above. Remaining work that touches this contract is B5 (gov patch + `setgov`) and listing `smartastake1` as a payout destination, after the external audit and after `smartastake1` itself is deployed (B0–B3). Signing those steps is not approved by this document.
+`smartatrader` is live. B5 (`setgov`, `gov` = `smartastake1`) is on chain. Listing `smartastake1` in `dests` is separate and is still required before a `payout` to that account. `smartastake1` itself has been deployed since 14 Nov 2026.
 
-Build the current (unpatched) contract:
+A rebuild of this tree is the planned upgrade `7365dcab…`, not the live hash and not `4ed7d02a…`.
 
 ```bash
 CDT_BIN=/path/to/cdt/usr/bin ./build.sh
-sha256sum build/leeftrader.wasm   # must match 4ed7d02a…29c4
+sha256sum build/leeftrader.wasm   # this tree: 7365dcab… ; live contract: 0a48f389…
 ```
 
 Local tests: `tests/run_tests.sh`. Client unit tests: `node client/leeftrader-client.test.mjs`. Integration of the safe patch against this wasm: `integration/run.sh`.

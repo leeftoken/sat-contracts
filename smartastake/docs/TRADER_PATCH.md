@@ -1,5 +1,7 @@
 # smartatrader / leeftrader patch (model A)
 
+**Status:** this patch is on mainnet as `smartatrader` hash `0a48f389…`, and `config.gov` is `smartastake1` ([docs/README.md](../../docs/README.md#live-status-checked-on-chain-2026-11-21)). `leeftrader/leeftrader.cpp` on `main` contains the same `binary_extension` field plus the PR #8 exact-permission checks. A rebuild of `main` is `7365dcab…`, a planned upgrade that is not deployed and that makes `payout` admin-only. `integration/make_trader_patches.py` still targets the pre-PR #8 tree so it can reproduce `0a48f389…`. Do not `setcode` a rebuild of `main` in order to apply this patch.
+
 `smartastake` executes passed `setsplit` and `setlimits` proposals as an inline action from `smartastake1@eosio.code`.
 
 Today those two actions are `require_auth(c.admin)` only (`smartaadmin1`). Without this patch, governance can only store local bot knobs and a guardian would have to push the trader action by hand (model B). This repo implements **model A** and tests it against `trader/trader.cpp`.
@@ -88,4 +90,4 @@ The stake contract also enforces its own hard bounds before the inline call (eac
 
 The local mock in `mocks/trader/trader.cpp` is deployed fresh, so it never exercises the upgrade of an existing row. Use `integration/run.sh` for the upgrade path.
 
-Until this patch is live, a passed `setsplit` or `setlimits` proposal cannot execute on `smartatrader` (`missing authority of smartaadmin1`). With the review fix, a queued proposal expires 14 days after its `eta`, so apply the patch and `setgov` before governance starts queueing trader changes.
+The patch and `setgov("smartastake1")` are already live, so a passed `setsplit` or `setlimits` proposal can execute. A queued proposal still expires 14 days after its `eta` if it is not executed.
