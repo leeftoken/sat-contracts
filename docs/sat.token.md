@@ -4,13 +4,13 @@
 
 Standard eosio.token-compatible SAT token on WAX. Wallets, Alcor, and explorers treat SAT like any other WAX token. The contract is the Antelope reference `create` / `issue` / `retire` / `transfer` / `open` / `close` surface, with no custom hooks beyond ordinary `require_recipient` notifications.
 
-**Live** on WAX mainnet as `sattoken1111`. Source: `sat.token/sat.token.cpp`. Code hash `e1702842a5cc049c592abc92aabfbd2e02325c709b401629f5b3634d2dcf7dbc` matches a CDT 4.1.1 rebuild of this repo. **Not audited yet** (see [AUDIT-REPORT.md](../AUDIT-REPORT.md)).
+**Live** on WAX mainnet as `sattoken1111`. Source: `sat.token/sat.token.cpp`. Code hash `eba8784582e9cf541c1f3497abad64eaaf63bb0199fc0ff4214083a0573dfa0f` (PR #8, deployed 1 Dec 2026, [exec tx](https://waxblock.io/transaction/abd3c7d615363e515ca169c099a2f0b90dbaead5cc498b5fca27beae7d64d804)) matches a CDT 4.1.1 rebuild of this repo. **Not audited yet** (see [AUDIT-REPORT.md](../AUDIT-REPORT.md)).
 
 | Property | Value |
 |---|---|
 | Symbol | `SAT`, precision 4 |
 | Max supply | `100000000.0000 SAT` (fixed, no inflation) |
-| Issued today | `20000000.0000 SAT` |
+| Issued today | `100000000.0000 SAT` (all issued on 14 Nov 2026) |
 | Still mintable today | `0.0000 SAT` (all 100M issued on 14 Nov 2026) |
 | Issuer | `smartaadmin1` |
 | After the approved lock batches | Supply equals max supply; nothing left to mint |

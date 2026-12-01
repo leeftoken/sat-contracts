@@ -1,13 +1,13 @@
 # SAT contract guides
 
-## Live status (checked on-chain 2026-11-21)
+## Live status (re-checked on-chain 1 Dec 2026, 22:17 CET)
 
-The SAT lock batches B0a–B6 were signed by the 2-of-3 admin multisig and executed on WAX mainnet on 14 Nov 2026, 19:02–19:19 CET. **SAT is still not independently audited.** The 2026-11-14 review is an internal source review, not a firm audit.
+The SAT lock batches B0a–B6 were signed by the 2-of-3 admin multisig and executed on WAX mainnet on 14 Nov 2026, 19:02–19:19 CET. PR #8 was then deployed on `smartatrader` (29 Nov 2026, with the PR #12 `setgov` patch) and on `sattoken1111` (1 Dec 2026). **SAT is still not independently audited.** The 2026-11-14 review is an internal source review, not a firm audit.
 
 | Account | Code hash (sha256) on mainnet | Source |
 |---|---|---|
-| `sattoken1111` | `e1702842a5cc049c592abc92aabfbd2e02325c709b401629f5b3634d2dcf7dbc` | `sat.token/` before PR #8 (PR #8's exact-`@active` issuer check is in `main` but **not deployed**) |
-| `smartatrader` | `0a48f389ed1a921b93393278102cc63ac83ba77e87e21352e63ee158581fabb4` | `leeftrader/` at `385f945` plus the `setgov` patch (`integration/make_trader_patches.py`). PR #8's trader changes are in `main` but **not deployed** |
+| `sattoken1111` | `eba8784582e9cf541c1f3497abad64eaaf63bb0199fc0ff4214083a0573dfa0f` | `sat.token/` on `main` (PR #8). Deployed 1 Dec 2026, [exec tx](https://waxblock.io/transaction/abd3c7d615363e515ca169c099a2f0b90dbaead5cc498b5fca27beae7d64d804) |
+| `smartatrader` | `7365dcabc4b92195065994d3bdfbf08e292ddfd18693a36a03609c839185d373` | `leeftrader/` on `main` (PR #8 + #12 `setgov`). Deployed 29 Nov 2026, [exec tx](https://waxblock.io/transaction/13676b17cfed7142ab65babf7a44878acf5e42bbe4d48ba64044dfaf6b03ba7f) |
 | `smartavest11` | `b6166eae6560e8bc43ac2bafed01ec58e7476fa30e297ddbe4c85074a54ae532` | `smartavest/` (unchanged in `main`) |
 | `smartastake1` | `557f65faa57a6cdfa500f3ae218fd45db6009314ba399ae55e16e7a90a9c3d79` | `smartastake/` at `76dd2f8` (PR #7; unchanged in `main`) |
 | `smartadrop11` | no code (zero hash) | Airdrop fund; `active` is `smartastake1@eosio.code` only |
@@ -211,7 +211,7 @@ cd smartavest && ./build.sh
 cd ../smartastake && ./build.sh
 ```
 
-Live code hashes, matching a CDT 4.1.1 `-O3` rebuild of this repo. Re-checked on WAX mainnet on 2026-11-14 (`get_code_hash`; `last_code_update` for both was 2026-10-23):
+Code hashes as of 2026-11-14, matching a CDT 4.1.1 `-O3` rebuild of this repo at that date. Re-checked on WAX mainnet on 2026-11-14 (`get_code_hash`; `last_code_update` for both was then 2026-10-23). For current live hashes see *Live status* above.
 
 | Account | sha256 | Mainnet |
 |---|---|---|
