@@ -13,7 +13,7 @@ The contract holds revenue (subscriptions and other accepted deposits), splits i
 - `lpwithdraw` — pull leftover Alcor deposit credit back into a bucket (funds stay in the contract).
 - `pause` — the bot may pause (for example a 10% drawdown stop); only admin may unpause.
 
-Funds can never leave to a non-whitelisted account. Admin (the 2-of-3 multisig) sets configuration. **Not audited yet.** Live code hash `4ed7d02a7f7107dc03d9c9df61b77fd4927368ea95b669e0d0ba228f1ee729c4` matches a CDT 4.1.1 `-O3` rebuild of this repo.
+Funds can never leave to a non-whitelisted account. Admin (the 2-of-3 multisig) sets configuration. **Not audited yet.** Live code hash `7365dcabc4b92195065994d3bdfbf08e292ddfd18693a36a03609c839185d373` (PR #8 + #12 `setgov`, deployed 29 Nov 2026, [exec tx](https://waxblock.io/transaction/13676b17cfed7142ab65babf7a44878acf5e42bbe4d48ba64044dfaf6b03ba7f)) matches a CDT 4.1.1 `-O3` rebuild of this repo.
 
 A later, additive `setgov` patch is required before `smartastake1` can execute passed `setsplit` / `setlimits` votes. The patch is applied on mainnet and is in `leeftrader/` on `main` (merged on top of the PR #8 exact-permission checks). See [Governance patch](#governance-patch-setgov).
 
@@ -433,7 +433,7 @@ Build the current (unpatched) contract:
 
 ```bash
 CDT_BIN=/path/to/cdt/usr/bin ./build.sh
-sha256sum build/leeftrader.wasm   # must match 4ed7d02a…29c4
+sha256sum build/leeftrader.wasm   # must match 7365dcab…d373 (current main / live). The 2026-10-23 through 29 Nov live hash was 4ed7d02a…29c4
 ```
 
 Local tests: `tests/run_tests.sh`. Client unit tests: `node client/leeftrader-client.test.mjs`. Integration of the safe patch against this wasm: `integration/run.sh`.

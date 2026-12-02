@@ -7,12 +7,12 @@ Full contract guides (token, trader, vesting, staking, airdrop fund, launch orde
 
 | Account | Source | Deployed code hash (sha256) |
 |---|---|---|
-| `sattoken1111` | `sat.token/sat.token.cpp` | `e1702842a5cc049c592abc92aabfbd2e02325c709b401629f5b3634d2dcf7dbc` |
-| `smartatrader` | `leeftrader/leeftrader.cpp` + `setgov` patch | `0a48f389ed1a921b93393278102cc63ac83ba77e87e21352e63ee158581fabb4` (pre-PR #8). This tree (PR #8 + `setgov` in source) builds `7365dcabc4b92195065994d3bdfbf08e292ddfd18693a36a03609c839185d373`, the planned upgrade |
+| `sattoken1111` | `sat.token/sat.token.cpp` | `eba8784582e9cf541c1f3497abad64eaaf63bb0199fc0ff4214083a0573dfa0f` (PR #8, deployed 1 Dec 2026, [exec tx](https://waxblock.io/transaction/abd3c7d615363e515ca169c099a2f0b90dbaead5cc498b5fca27beae7d64d804)) |
+| `smartatrader` | `leeftrader/leeftrader.cpp` + `setgov` patch | `7365dcabc4b92195065994d3bdfbf08e292ddfd18693a36a03609c839185d373` (PR #8 + #12 `setgov`, deployed 29 Nov 2026, [exec tx](https://waxblock.io/transaction/13676b17cfed7142ab65babf7a44878acf5e42bbe4d48ba64044dfaf6b03ba7f)) |
 | `smartavest11` | `smartavest/smartavest/smartavest.cpp` | `b6166eae6560e8bc43ac2bafed01ec58e7476fa30e297ddbe4c85074a54ae532` |
 | `smartastake1` | `smartastake/smartastake/smartastake.cpp` | `557f65faa57a6cdfa500f3ae218fd45db6009314ba399ae55e16e7a90a9c3d79` |
 
-**Live-chain status requires reconciliation before any operational decision.** The checked-in documents currently disagree: this README records 100M SAT issued and lists `smartatrader` hash `0a48f389…`, while [AUDIT-2026-11-14.md](AUDIT-2026-11-14.md) records 80M SAT mint headroom and lists `smartatrader` hash `4ed7d02a…`. The 14 Nov audit also labels the new vesting/staking deployments as planned, while this README labels them live. These claims must not be treated as verified until the current WAX mainnet token stats, account code hashes, account permissions, and deployed ABIs are fetched and recorded together. See [CHAIN-STATE-RECONCILIATION.md](CHAIN-STATE-RECONCILIATION.md). PR #8 (exact-permission checks for `sat.token` and `leeftrader`) is merged in `main` but **not deployed**; do not infer that `main` rebuilds to the live `sattoken1111` / `smartatrader` hashes.
+**Live-chain state was re-verified on 1 Dec 2026, 22:17 CET, against WAX mainnet (`wax.greymass.com`).** All `100,000,000.0000 SAT` is issued (completed 14 Nov 2026); supply equals max supply and the issuer is `smartaadmin1`. `smartavest11` and `smartastake1` have been live since 14 Nov 2026. PR #8 is deployed on `sattoken1111` (1 Dec 2026) and on `smartatrader` (29 Nov 2026, together with the PR #12 `setgov` patch). Dated audit documents keep the hashes and mint-headroom figures from their review dates. The resolved record is in [CHAIN-STATE-RECONCILIATION.md](CHAIN-STATE-RECONCILIATION.md). **SAT is not independently audited.**
 
 `mocks/mockswap` is a test stand-in for `swap.alcor` and is not deployed on mainnet.
 
@@ -26,7 +26,7 @@ Requires AntelopeIO CDT **4.1.1**.
 CDT_BIN=/path/to/cdt/usr/bin ./build.sh
 sha256sum build/sat.token.wasm build/leeftrader.wasm
 ```
-Verified on 2026-10-23: both hashes match the on-chain code exactly, and the generated ABIs match `abi/`.
+Verified on 2026-10-23 against the then-live code (token `e1702842…`, trader `4ed7d02a…`). After the 29 Nov 2026 trader upgrade and the 1 Dec 2026 token upgrade, a CDT 4.1.1 rebuild of this tree produces the current live hashes `eba87845…` (`sattoken1111`) and `7365dcab…` (`smartatrader`). The generated ABIs still match `abi/`.
 
 Check on-chain:
 ```bash
@@ -56,4 +56,4 @@ Staking and bounded governance in [`smartastake/`](smartastake/). **Live since 1
 
 `smartastake/mocks/` is a local test token, a trader stand-in, and a tiny bios for RAM. It is not `sattoken1111` or `smartatrader`. Do not replace `sat.token/` or `leeftrader/` with anything from `smartastake/`.
 
-Local Spring 1.2.2 suite, 2026-11-14: 27 checks passed. Build with `cd smartastake && ./build.sh` (CDT 4.1.1). Production wasm has no `settime`. Checked-in ABIs: `abi/smartastake.abi`, `abi/smartastake_test.abi`. The trader still needs the `setgov` patch in [smartastake/docs/TRADER_PATCH.md](smartastake/docs/TRADER_PATCH.md) before a passed split or limit change can execute on `smartatrader`. That patch is applied on mainnet (`smartatrader` hash `0a48f389…`) and is now part of `leeftrader/leeftrader.cpp` in this tree, on top of the PR #8 exact-permission checks (admin@active or gov@active on `setsplit` / `setlimits` only).
+Local Spring 1.2.2 suite, 2026-11-14: 27 checks passed. Build with `cd smartastake && ./build.sh` (CDT 4.1.1). Production wasm has no `settime`. Checked-in ABIs: `abi/smartastake.abi`, `abi/smartastake_test.abi`. The `setgov` patch in [smartastake/docs/TRADER_PATCH.md](smartastake/docs/TRADER_PATCH.md) is applied on mainnet (`smartatrader` hash `7365dcab…`, deployed 29 Nov 2026) and is part of `leeftrader/leeftrader.cpp` in this tree, together with the PR #8 exact-permission checks (admin@active or gov@active on `setsplit` / `setlimits` only).
